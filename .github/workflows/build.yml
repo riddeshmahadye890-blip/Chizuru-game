@@ -12,6 +12,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.2'
+      - run: mkdir -p app/src/main/res/drawable && cp app/src/main/assets/icon.png app/src/main/res/drawable/ic_launcher.png
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
