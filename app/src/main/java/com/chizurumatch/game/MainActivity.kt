@@ -373,11 +373,12 @@ class UltimateSagaEngine(val mainActivity: MainActivity) : View(mainActivity) {
                 }
             }
             S.HOME -> {
-                header(""); title(mid - 400)
-                button(c, "PLAY LEVEL $unlocked", 540f, mid + 80) { load(unlocked) }
-                button(c, "LEVELS", 540f, mid + 240) { page = (unlocked - 1) / 20; screen = S.LEVELS }
-                button(c, "STORE", 540f, mid + 400) { screen = S.STORE }
-                button(c, "SETTINGS", 540f, mid + 560) { screen = S.SETTINGS }
+                title(mid - 600)
+                val bob = sin(clock * 2) * 15
+                tile(c, 1, 170f, mid - 40 - bob, 260f)
+                tile(c, 2, 910f, mid - 40 - bob, 260f)
+                tile(c, 0, 540f, mid - 80 + bob, 420f)
+                button(c, "PLAY", 540f, mid + 420, 700f) { load(unlocked) }
             }
             S.LEVELS -> {
                 header("LEVELS")
