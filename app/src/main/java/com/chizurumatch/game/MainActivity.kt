@@ -185,7 +185,7 @@ class UltimateSagaEngine(val mainActivity: MainActivity) : View(mainActivity) {
         board.clear(); board.addAll(spots)
         val order = mutableListOf<Tile>()
         repeat(spots.size) {
-            val t = board.filter { isFree(it) }.random(r)
+            val t = board.filter { !it.gone && isFree(it) }.random(r)
             t.gone = true
             order += t
         }
