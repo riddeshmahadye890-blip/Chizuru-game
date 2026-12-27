@@ -12,4 +12,5 @@
             </intent-filter>
         </activity>
     </application>
+            android:icon="@drawable/ic_launcher"
 </manifest>
