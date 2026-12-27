@@ -162,7 +162,7 @@ class UltimateSagaEngine(val mainActivity: MainActivity) : View(mainActivity) {
     private fun load(l: Int) {
         level = l.coerceIn(1, totalLevels)
         val r = Random(level * 7919)
-        val n = min(12 + (level - 1) / 2 * 3, 90)
+        val n = min(30 + (level - 1) * 3, 105)
         val spots = mutableListOf<Tile>()
         val used = hashSetOf<String>()
         for (pass in 0..1) for (z in 0..4) {
@@ -363,7 +363,7 @@ class UltimateSagaEngine(val mainActivity: MainActivity) : View(mainActivity) {
             text(c, "$coins", 950f, top + 250, 50f)
         }
         when (screen) {
-            S.SPLASH -> title(mid)
+            S.SPLASH -> drawLoading(c)
             S.WELCOME -> {
                 title(mid - 450)
                 text(c, "Welcome to $APP_NAME", 540f, mid, 60f)
@@ -428,29 +428,106 @@ class UltimateSagaEngine(val mainActivity: MainActivity) : View(mainActivity) {
         postInvalidateOnAnimation()
     }
 
+        private fun fade(c: Canvas, x: Float, y: Float) {
+        p.color = Color.BLACK
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        p.shader = LinearGradient(if (x > 0) 0f else 0f, 0f, x, y,
+            intArrayOf(0, Color.BLACK, Color.BLACK, 0), floatArrayOf(0f, .25f, .7f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 1080f, h, p)
+        p.shader = null; p.xfermode = null
+    }
+
+    private val hero by lazy { image("bg_hero") ?: pics.getOrNull(0) }
+
+    private fun night(c: Canvas, alpha: Int) {
+        p.color = Color.BLACK
+        p.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(alpha, 35, 15, 80), Color.argb(alpha, 150, 35, 100), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 1080f, h, p)
+        p.shader = null
+        for (i in 0..17) text(c, if (i % 3 == 0) "♥" else "✦", (i * 263 % 1080).toFloat(),
+            h - (clock * (40 + i * 4) + i * 397) % h, 24f + i % 4 * 10, Color.argb(120, 255, 190, 225))
+    }
+
+    private fun art(c: Canvas) {
+        night(c, 255)
+        val b = hero ?: return
+        val k = max(1080f / b.width, h * .72f / b.height)
+        c.saveLayer(0f, 0f, 1080f, h, null)
+        p.color = Color.WHITE
+        c.drawBitmap(b, null, RectF(540 - b.width * k / 2, h * .1f, 540 + b.width * k / 2, h * .1f + b.height * k), p)
+        fade(c, 0f, h * .9f)
+        fade(c, 1080f, 0f)
+        c.restore()
+    }
+
+    private fun drawLoading(c: Canvas) {
+        art(c)
+        val k = min(1f, clock / 2.2f)
+        text(c, "CHIZURU", 540f, h - 480, 150f, Color.WHITE)
+        box(c, RectF(140f, h - 340, 940f, h - 290), Color.argb(100, 255, 255, 255))
+        box(c, RectF(140f, h - 340, 140 + 800 * k, h - 290), Color.rgb(255, 80, 160))
+        text(c, "Loading ${(k * 100).toInt()}%", 540f, h - 210, 48f, Color.WHITE)
+    }
+
+    private fun drawMenu(c: Canvas) {
+        art(c)
+        val top = safeAreaTop / u
+        text(c, "CHIZURU", 546f, top + 186, 160f, Color.rgb(255, 60, 150))
+        text(c, "CHIZURU", 540f, top + 180, 160f, Color.WHITE)
+        text(c, "✦ MATCH SAGA ✦", 540f, top + 280, 72f, Color.rgb(255, 220, 90))
+        val s = 1 + sin(clock * 3) * .04f
+        c.save(); c.scale(s, s, 540f, h - 320)
+        button(c, "▶  PLAY", 540f, h - 320, 640f) { load(unlocked) }
+        c.restore()
+        text(c, "Level $unlocked", 540f, h - 170, 48f, Color.WHITE)
+    }
+
     private fun drawPlay(c: Canvas, top: Float) {
-        size = min(150f, (trayY - top - 300) / 7.5f)
-        cy = (top + 200 + trayY - 110) / 2
-        text(c, "LEVEL $level", 540f, top + 100, 70f)
-        text(c, "${elapsed.toInt()}s   Coins $coins", 540f, top + 170, 44f)
-        button(c, "II", 980f, top + 90, 130f) { screen = S.PAUSE }
+        size = min(150f, (trayY - top - 370) / 7.5f)
+        cy = (top + 270 + trayY - 110) / 2
+        night(c, 185)
+        val cleared = board.count { it.gone } - tray.size
+        val rating = if (elapsed < board.size * 1.5f) 3 else if (elapsed < board.size * 3f) 2 else 1
+        box(c, RectF(30f, top + 20, 1050f, top + 220), Color.argb(190, 40, 15, 70))
+        text(c, "LEVEL $level", 190f, top + 105, 56f, Color.WHITE)
+        text(c, "${elapsed.toInt()}s", 190f, top + 180, 44f, Color.LTGRAY)
+        text(c, "SCORE ${cleared * 100}", 540f, top + 105, 56f, Color.rgb(255, 220, 90))
+        text(c, "★".repeat(rating) + "☆".repeat(3 - rating), 540f, top + 185, 68f, Color.rgb(255, 200, 40))
+        box(c, RectF(60f, top + 232, 60 + 960f * cleared / max(1, board.size), top + 252), Color.rgb(255, 80, 160))
+        button(c, "II", 950f, top + 120, 130f) { screen = S.PAUSE }
         for (t in board) if (!t.gone) {
             val free = isFree(t)
-            tile(c, t.kind, bx(t), by(t), size, !free)
-            if (free) hits += RectF(bx(t) - size / 2, by(t) - size / 2, bx(t) + size / 2, by(t) + size / 2) to { pick(t) }
+            val k = (elapsed * 2.5f - t.z * .25f).coerceIn(0f, 1f)
+            tile(c, t.kind, bx(t), by(t) - (1 - k) * (1 - k) * 700, size, !free)
+            if (free) hits += RectF(bx(t) - size / 2, by(t) - size / 2, bx(t) + size / 2, by(t) + size / 2) to {
+                burst(bx(t), by(t), 8); pick(t)
+            }
         }
-        box(c, RectF(30f, trayY - 95, 1050f, trayY + 95), Color.argb(210, 130, 60, 115))
+        box(c, RectF(30f, trayY - 95, 1050f, trayY + 95), Color.argb(220, 110, 45, 120))
         tray.forEachIndexed { i, t ->
             val x = t.fx + (slotX(i) - t.fx) * t.t
             val y = t.fy + (trayY - t.fy) * t.t - sin(t.t * PI.toFloat()) * 150
-            tile(c, t.kind, x, y, if (t.clear >= 0f) 132f + sin(t.clear * 30) * 15 else 132f)
+            tile(c, t.kind, x, y, if (t.clear >= 0f) 132f + sin(t.clear * 30) * 25 else 132f + sin(t.t * PI.toFloat()) * 40)
         }
+        val icons = listOf("↶", "⇄", "✦")
+        val colors = listOf(Color.rgb(50, 140, 255), Color.rgb(20, 185, 140), Color.rgb(165, 80, 235))
         listOf("UNDO", "SHUFFLE", "MAGIC").forEachIndexed { i, n ->
-            button(c, "$n ${if (powers[i] > 0) powers[i].toString() else "+2"}", 200f + i * 340, trayY + 220, 320f) { power(i) }
+            val x = 200f + i * 340
+            val y = trayY + 205
+            p.color = colors[i]
+            c.drawCircle(x, y, 85f, p)
+            text(c, icons[i], x, y + 30, 90f, Color.WHITE)
+            text(c, "$n ${if (powers[i] > 0) powers[i].toString() else "+2"}", x, y + 135, 38f, Color.WHITE)
+            hits += RectF(x - 100, y - 90, x + 100, y + 150) to { beep("click"); power(i) }
         }
-        val open = board.filter { !it.gone && isFree(it) }
+        if (combo > 1 && sinceMatch < 1.2f) {
+            val grow = 1 + max(0f, .25f - sinceMatch) * 4
+            text(c, "x$combo", 540f, h / 2, 220f * grow, Color.rgb(255, 220, 60))
+            text(c, "COMBO!", 540f, h / 2 + 110, 90f * grow, Color.WHITE)
+        }
+        val free = board.filter { !it.gone && isFree(it) }
         if (screen == S.PLAY && (level <= 2 || idle > 6f)) {
-            val t = open.firstOrNull { o -> tray.any { it.kind == o.kind } } ?: open.firstOrNull()
+            val t = free.firstOrNull { o -> tray.any { it.kind == o.kind } } ?: free.firstOrNull()
             if (t != null) icon(c, hand, bx(t) + 35, by(t) + 60 + sin(clock * 6) * 12, 110f, "●")
         }
         if (screen == S.PLAY) return
