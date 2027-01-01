@@ -58,6 +58,10 @@ new THREE.GLTFLoader().load('mizuhara_chizuru.glb',g=>{
  m.position.set(-c.x,-box.min.y,-c.z);w.add(m);w.scale.setScalar(k);chizuru.add(w);pose(m);$('line').textContent='Did you make a reservation for us? Pick a game!';
 },undefined,()=>$('line').textContent='I could not load the 3D model.');
 
+const dress=new THREE.Group();scene.add(dress);let dressed=false;
+new THREE.GLTFLoader().load('chizuru_menu.glb',g=>{const m=g.scene,b=new THREE.Box3().setFromObject(m),c=b.getCenter(V(0,0,0)),w=new THREE.Group();
+ m.traverse(o=>{if(o.material){o.material.metalness=0;o.material.roughness=1}});
+ m.position.set(-c.x,-b.min.y,-c.z);w.add(m);w.scale.setScalar(2/(b.max.y-b.min.y));dress.add(w);dressed=true});
 let mode='menu',t=0,me,bots,bars,holder,cool,jx=0,jz=0;
 function show(id){for(const s of document.querySelectorAll('.s'))s.classList.toggle('on',s.id==id);$('end').style.display='none';world.clear();jx=jz=0}
 function menu(){show('menu');mode='menu'}
@@ -106,7 +110,7 @@ joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);move(e)};joy.onpointerm
 
 let last=performance.now(),clock=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
- const flat=mode=='menu'||mode=='m3';$('bg').style.display=flat?'block':'none';chizuru.scale.setScalar(flat?1:1.35);walk(!flat&&mode!='end'&&(jx||jz));
+ const flat=mode=='menu'||mode=='m3';$('bg').style.display=flat?'block':'none';chizuru.scale.setScalar(flat?1:1.35);dress.visible=flat&&dressed;chizuru.visible=!dress.visible;dress.position.copy(chizuru.position);dress.rotation.copy(chizuru.rotation);walk(!flat&&mode!='end'&&(jx||jz));
  if(mode=='menu'||mode=='m3'){cam.position.set(0,1.4,3.6);cam.lookAt(0,1.2,0);const side=mode=='menu'?-1.2:-1.5;chizuru.position.set(side,Math.sin(clock*2)*.015,0);chizuru.rotation.set(0,FACE+Math.sin(clock*.8)*.12,0)}
  else if(mode=='race'||mode=='tail'){t+=dt;cool-=dt;bars.forEach(b=>b.rotation.y+=b.speed*dt);
   step(me,jx,jz,dt);
