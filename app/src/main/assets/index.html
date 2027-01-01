@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{margin:0;box-sizing:border-box;user-select:none;font-family:sans-serif}
+body{overflow:hidden;height:100vh;background:linear-gradient(#8fd3ff 0 55%,#d98a80 55%);touch-action:none}
+canvas{position:fixed;inset:0}
+.s{position:fixed;inset:0;display:none}.on{display:block}
+button{border:3px solid #fff;border-radius:30px;background:linear-gradient(#ff7fb6,#ee3d85);color:#fff;font-weight:bold;font-size:18px;padding:10px 22px;box-shadow:0 5px 0 #a8245c}
+.bar{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:bold;font-size:20px;background:#3a1550cc;border-radius:30px;padding:6px 14px}
+#title{position:absolute;right:4%;top:8%;font-size:34px;font-weight:900;color:#ee3d85;text-shadow:2px 2px #fff,-2px -2px #fff}
+#modes{position:absolute;right:4%;bottom:6%;display:flex;flex-direction:column;gap:18px;width:240px}
+#talk{position:absolute;left:28%;bottom:8%;width:230px;background:#fffd;border-left:6px solid #ee3d85;border-radius:10px;padding:10px;color:#333}
+#grid{position:absolute;right:5%;top:60px;width:calc(100vh - 72px);height:calc(100vh - 72px);display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#3a155099;padding:6px;border-radius:14px}
+.g{display:flex;align-items:center;justify-content:center;background:#fffaee;border-radius:10px;font-size:7vh;transition:transform .2s,opacity .2s}
+.sel{outline:4px solid #ee3d85;transform:scale(1.1)}.pop{transform:scale(0) rotate(180deg);opacity:0}
+#combo{position:absolute;left:30%;top:35%;font-size:60px;font-weight:900;color:#ffd83d;text-shadow:3px 3px #a8245c;pointer-events:none}
+.boom{animation:b .8s forwards}@keyframes b{0%{transform:scale(.3)}40%{transform:scale(1.5)}100%{transform:scale(1);opacity:0}}
+#joy{position:absolute;left:30px;bottom:30px;width:130px;height:130px;border-radius:50%;background:#fff5;border:3px solid #fff}
+#jump{position:absolute;right:40px;bottom:40px;width:100px;height:100px;border-radius:50%}
+#end{position:fixed;inset:0;display:none;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#3a1550dd;color:#fff;font-size:34px;font-weight:bold}
+</style>
+<div id="menu" class="s on"><div id="title">Rent-a-Girlfriend<br>: Mobile</div><div id="talk"><b>Chizuru</b><br><span id="line">Loading…</span></div>
+<div id="modes"><button onclick="match()">💎 MATCH 3</button><button onclick="play3d('race')">🏁 REACH THE FINISH</button><button onclick="play3d('tail')">🎀 TAG THE TAIL</button></div></div>
+<div id="m3" class="s"><div class="bar"><button onclick="menu()">‹</button><span id="score"></span><span id="moves"></span></div><div id="grid"></div><div id="combo"></div></div>
+<div id="hud" class="s"><div class="bar"><button onclick="menu()">‹</button><span id="goal"></span><span id="time"></span></div><div id="joy"></div><button id="jump">JUMP</button></div>
+<div id="end"><div id="result"></div><button onclick="menu()">MENU</button></div>
+<script src="three.min.js"></script><script src="GLTFLoader.js"></script>
+<script>
+const FACE=0; // set to Math.PI if she shows her back on the menu
+const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;document.body.prepend(R.domElement);
+const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,300),scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0x887788,1.1));
+const chizuru=new THREE.Group(),world=new THREE.Group();scene.add(chizuru,world);
+new THREE.GLTFLoader().load('mizuhara_chizuru.glb',g=>{
+ const m=g.scene,box=new THREE.Box3(),v=V(0,0,0);m.updateMatrixWorld(true);
+ m.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const p=o.geometry.attributes.position;if(o.isSkinnedMesh)o.skeleton.update();
+  for(let i=0;i<p.count;i+=7){v.fromBufferAttribute(p,i);if(o.isSkinnedMesh)o.boneTransform(i,v);box.expandByPoint(v.applyMatrix4(o.matrixWorld))}});
+ const k=2/(box.max.y-box.min.y),c=box.getCenter(V(0,0,0)),w=new THREE.Group();
+ m.position.set(-c.x,-box.min.y,-c.z);w.add(m);w.scale.setScalar(k);chizuru.add(w);$('line').textContent='Did you make a reservation for us? Pick a game!';
+},undefined,()=>$('line').textContent='I could not load the 3D model.');
+
+let mode='menu',t=0,me,bots,bars,holder,cool,jx=0,jz=0;
+function show(id){for(const s of document.querySelectorAll('.s'))s.classList.toggle('on',s.id==id);$('end').style.display='none';world.clear();jx=jz=0}
+function menu(){show('menu');mode='menu'}
+function finish(text){mode='end';$('result').textContent=text;$('end').style.display='flex'}
+
+const ICONS=['💗','🌸','🎀','⭐','🍓','💎'];let cells,sel,score,moves,busy,game=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),rnd=()=>Math.random()*6|0;
+function runs(){const s=new Set();for(let i=0;i<49;i++)for(const[d,ok]of[[1,i%7<5],[7,i<35]])if(ok&&cells[i]==cells[i+d]&&cells[i]==cells[i+2*d])[i,i+d,i+2*d].forEach(x=>s.add(x));return[...s]}
+function draw(){[...$('grid').children].forEach((e,i)=>{e.textContent=ICONS[cells[i]];e.className='g'+(sel==i?' sel':'')});$('score').textContent='SCORE '+score+' / 1500';$('moves').textContent='MOVES '+moves}
+function match(){show('m3');mode='m3';game++;score=0;moves=20;sel=null;busy=false;do cells=Array.from({length:49},rnd);while(runs().length);
+ $('grid').innerHTML='';for(let i=0;i<49;i++){const e=document.createElement('div');e.onclick=()=>tap(i);$('grid').append(e)}draw()}
+const swap=(a,b)=>[cells[a],cells[b]]=[cells[b],cells[a]];
+async function tap(i){if(busy||mode!='m3')return;const a=sel,id=game;
+ if(a==null||Math.abs(a%7-i%7)+Math.abs((a/7|0)-(i/7|0))!=1){sel=i;return draw()}
+ sel=null;swap(a,i);if(!runs().length){swap(a,i);return draw()}
+ busy=true;moves--;let combo=0,hit;
+ while((hit=runs()).length){combo++;score+=hit.length*10*combo;draw();hit.forEach(x=>$('grid').children[x].classList.add('pop'));
+  const c=$('combo');c.textContent=combo>1?'COMBO x'+combo:'+'+hit.length*10;c.className='';void c.offsetWidth;c.className='boom';
+  await wait(350);if(id!=game||mode!='m3')return;
+  for(let col=0;col<7;col++){const keep=[];for(let r=6;r>=0;r--)if(!hit.includes(r*7+col))keep.push(cells[r*7+col]);for(let r=6;r>=0;r--)cells[r*7+col]=keep.length?keep.shift():rnd()}
+  draw();await wait(200)}
+ busy=false;if(score>=1500)finish('You win! ★ '+score);else if(!moves)finish('Out of moves: '+score)}
+
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function add(geo,c,x,y,z,to=world){const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);to.add(m);return m}
+function bean(c){const g=new THREE.Group();add(new THREE.CylinderGeometry(.45,.45,.8,16),c,0,.85,0,g);add(new THREE.SphereGeometry(.45,16,12),c,0,1.25,0,g);add(new THREE.SphereGeometry(.45,16,12),c,0,.45,0,g);add(new THREE.BoxGeometry(.5,.25,.1),0xffffff,0,1.25,.43,g);world.add(g);return g}
+function play3d(m){show('hud');mode=m;t=0;cool=1;bars=[];
+ const race=m=='race',w=race?12:24,len=race?100:24;
+ add(new THREE.BoxGeometry(w,1,len),0x62c9d8,0,-.5,race?-44:0);
+ for(const s of[-1,1])add(new THREE.BoxGeometry(1,1.4,len),0xffc93d,s*(w/2+.5),.5,race?-44:0);
+ if(race){for(let z=-15;z>-80;z-=13){const b=add(new THREE.BoxGeometry(8,.6,.6),0xee3d85,0,.5,z);b.speed=(bars.length%2?-1:1)*1.6;bars.push(b)}add(new THREE.BoxGeometry(12,.1,2),0xffd83d,0,.05,-90)}
+ const mk=(o,x,z,sp)=>({o,x,y:0,z,vy:0,sp,sx:x,sz:z});
+ me=mk(null,0,3,7);bots=[0xff7a45,0x8a5cf6,0x3ecf6e,0xff5c8a,0x3d8bff].map((c,i)=>mk(bean(c),i*2-4,race?1:-6,race?4.6+Math.random()*1.6:5.5));
+ holder=bots[0];$('goal').textContent=race?'Reach the finish first!':'Steal and keep the tail!';
+ me.tail=add(new THREE.SphereGeometry(.28,12,8),0xff2080,0,0,0)}
+function step(p,dx,dz,dt){p.x+=dx*p.sp*dt;p.z+=dz*p.sp*dt;p.vy-=25*dt;p.y+=p.vy*dt;if(p.y<0){p.y=0;p.vy=0}
+ const lim=mode=='race'?5.4:11.4;p.x=Math.max(-lim,Math.min(lim,p.x));if(mode=='tail')p.z=Math.max(-11.4,Math.min(11.4,p.z));else p.z=Math.min(p.z,5);
+ for(const b of bars){const a=b.rotation.y,ux=Math.cos(a),uz=-Math.sin(a),rx=p.x-b.position.x,rz=p.z-b.position.z;
+  if(p.y<.8&&Math.abs(rx*ux+rz*uz)<4&&Math.abs(rx*uz-rz*ux)<.6)p.z+=2.5}}
+$('jump').onpointerdown=()=>{if(me&&me.y==0)me.vy=9};
+const joy=$('joy');const move=e=>{const r=joy.getBoundingClientRect();let x=(e.clientX-r.x-65)/50,z=(e.clientY-r.y-65)/50,l=Math.max(1,Math.hypot(x,z));jx=x/l;jz=z/l};
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);move(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))move(e)};joy.onpointerup=joy.onpointercancel=()=>jx=jz=0;
+
+let last=performance.now(),clock=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
+ chizuru.visible=true;
+ if(mode=='menu'||mode=='m3'){cam.position.set(0,1.4,3.6);cam.lookAt(0,1.2,0);const side=mode=='menu'?-1.2:-1.5;chizuru.position.set(side,Math.sin(clock*2)*.015,0);chizuru.rotation.set(0,FACE+Math.sin(clock*.8)*.12,0)}
+ else if(mode=='race'||mode=='tail'){t+=dt;cool-=dt;bars.forEach(b=>b.rotation.y+=b.speed*dt);
+  step(me,jx,jz,dt);
+  bots.forEach((b,i)=>{let tx=Math.sin(t+i*2)*4,tz=-95;
+   if(mode=='tail'){const h=holder;if(h==b){tx=b.x*2-me.x+Math.sin(t*2)*6;tz=b.z*2-me.z+Math.cos(t*2)*6}else{tx=h.x;tz=h.z}}
+   const dx=tx-b.x,dz=tz-b.z,l=Math.hypot(dx,dz)||1,s=mode=='tail'&&holder!=b?.85:1;step(b,dx/l*s,dz/l*s,dt);
+   for(const bar of bars)if(b.y==0&&Math.abs(b.z-bar.position.z-1.5)<.3&&Math.random()<.2)b.vy=9;
+   b.o.position.set(b.x,b.y,b.z);b.o.rotation.y=Math.atan2(dx,dz)});
+  chizuru.position.set(me.x,me.y+(jx||jz?Math.abs(Math.sin(t*12))*.12:0),me.z);if(jx||jz)chizuru.rotation.set(.12,Math.atan2(jx,jz),0,'YXZ');else if(t<.1)chizuru.rotation.set(0,Math.PI,0);
+  me.tail.visible=mode=='tail';
+  if(mode=='race'){$('time').textContent=Math.max(0,90+me.z|0)+' m';if(me.z<-90)finish('You reached the finish! 🏆');else if(bots.some(b=>b.z<-90))finish('A bot got there first!')}
+  else{for(const p of[me,...bots])if(p!=holder&&cool<0&&Math.hypot(p.x-holder.x,p.z-holder.z)<1){holder=p;cool=1.5;break}
+   me.tail.position.set(holder.x,holder.y+2.4+Math.sin(t*6)*.1,holder.z);$('time').textContent=Math.max(0,60-t|0)+' s';if(t>60)finish(holder==me?'You kept the tail! 🏆':'A bot has the tail!')}
+  cam.position.set(me.x*.7,6,me.z+9);cam.lookAt(me.x*.7,1,me.z-3)}
+ R.render(scene,cam)}
+requestAnimationFrame(frame);
+onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)};
+</script></html>
