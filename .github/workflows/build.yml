@@ -13,8 +13,12 @@ jobs:
         with:
           gradle-version: '8.2'
       - run: |
-          f=app/src/main/assets/icon.png
-          [ -f $f ] || f=app/src/main/assets/tile_1.png
+          A=app/src/main/assets
+          U=https://cdn.jsdelivr.net/npm/three@0.147.0
+          curl -fL $U/build/three.min.js -o $A/three.min.js
+          curl -fL $U/examples/js/loaders/GLTFLoader.js -o $A/GLTFLoader.js
+          f=$A/icon.png
+          [ -f $f ] || f=$A/tile_1.png
           mkdir -p app/src/main/res/drawable
           cp $f app/src/main/res/drawable/ic_launcher.png
       - run: gradle assembleDebug
