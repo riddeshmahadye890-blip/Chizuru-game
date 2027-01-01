@@ -8,7 +8,7 @@ button{border:3px solid #fff;border-radius:30px;background:linear-gradient(#ff7f
 .bar{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:bold;font-size:20px;background:#3a1550cc;border-radius:30px;padding:6px 14px}
 #title{position:absolute;right:4%;top:8%;font-size:34px;font-weight:900;color:#ee3d85;text-shadow:2px 2px #fff,-2px -2px #fff}
 #modes{position:absolute;right:4%;bottom:6%;display:flex;flex-direction:column;gap:18px;width:240px}
-#talk{position:absolute;left:28%;bottom:8%;width:230px;background:#fffd;border-left:6px solid #ee3d85;border-radius:10px;padding:10px;color:#333}
+#talk{position:absolute;left:3%;bottom:6%;width:230px;background:#fffd;border-left:6px solid #ee3d85;border-radius:10px;padding:10px;color:#333}
 #grid{position:absolute;right:5%;top:60px;width:calc(100vh - 72px);height:calc(100vh - 72px);display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:#3a155099;padding:6px;border-radius:14px}
 .g{display:flex;align-items:center;justify-content:center;background:#fffaee;border-radius:10px;font-size:7vh;transition:transform .2s,opacity .2s}
 .sel{outline:4px solid #ee3d85;transform:scale(1.1)}.pop{transform:scale(0) rotate(180deg);opacity:0}
@@ -16,6 +16,7 @@ button{border:3px solid #fff;border-radius:30px;background:linear-gradient(#ff7f
 .boom{animation:b .8s forwards}@keyframes b{0%{transform:scale(.3)}40%{transform:scale(1.5)}100%{transform:scale(1);opacity:0}}
 #joy{position:absolute;left:30px;bottom:30px;width:130px;height:130px;border-radius:50%;background:#fff5;border:3px solid #fff}
 #jump{position:absolute;right:40px;bottom:40px;width:100px;height:100px;border-radius:50%}
+#bg{position:fixed;inset:0;width:100%;height:100%}
 #end{position:fixed;inset:0;display:none;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#3a1550dd;color:#fff;font-size:34px;font-weight:bold}
 </style>
 <div id="menu" class="s on"><div id="title">Rent-a-Girlfriend<br>: Mobile</div><div id="talk"><b>Chizuru</b><br><span id="line">Loading…</span></div>
@@ -30,13 +31,31 @@ const $=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;document.body.prepend(R.domElement);
 const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,300),scene=new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xffffff,0x887788,1.1));
+let street='<rect width="800" height="360" fill="#a9ddff"/>';
+for(let i=0;i<9;i++){const x=i*95,y=60+(i*53)%80;street+=`<rect x="${x}" y="${y}" width="90" height="${230-y}" fill="${['#f6d7b0','#cfd8ee','#f3c1cf'][i%3]}"/>`;for(let w=0;w<6;w++)street+=`<rect x="${x+12+w%2*40}" y="${y+14+(w>>1)*30}" width="26" height="18" fill="#6f93b8"/>`}
+street+='<rect y="230" width="800" height="130" fill="#d98a80"/>';
+for(let i=-9;i<=9;i++)street+=`<path d="M${400+i*22} 230L${400+i*120} 360" stroke="#f2b7ae" stroke-width="2"/>`;
+for(const y of[245,268,300,340])street+=`<path d="M0 ${y}H800" stroke="#f2b7ae" stroke-width="2"/>`;
+street+='<path d="M390 230H410L455 360H345Z" fill="#f2cf4a"/>';
+for(const x of[40,150,650,760])street+=`<rect x="${x-5}" y="190" width="10" height="55" fill="#8a5a3c"/><circle cx="${x}" cy="170" r="42" fill="#5cbf8a"/><circle cx="${x+20}" cy="190" r="28" fill="#48ab78"/>`;
+document.body.insertAdjacentHTML('afterbegin',`<svg id="bg" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice">${street}</svg>`);
+const bones={},legs=[];
+function turn(b,rot,rest){const q=b.parent.getWorldQuaternion(new THREE.Quaternion());b.quaternion.copy(q.clone().invert().multiply(rot).multiply(q).multiply(rest))}
+function pose(m){m.traverse(o=>{const k=o.name.match(/^(Left|Right).(arm|elbow|leg|knee)/);if(k)bones[k[1]+k[2]]=o;
+  if(o.material&&o.material.transparent){o.material.transparent=false;o.material.depthWrite=true;o.material.alphaTest=.4;o.material.needsUpdate=true}});
+ for(const s of['Left','Right']){const a=bones[s+'arm'],e=bones[s+'elbow'];if(a&&e){m.updateMatrixWorld(true);
+   const d=e.getWorldPosition(V(0,0,0)).sub(a.getWorldPosition(V(0,0,0))).normalize();
+   turn(a,new THREE.Quaternion().setFromUnitVectors(d,V(Math.sign(d.x)*.22,-1,0).normalize()),a.quaternion.clone())}
+  for(const n of['leg','knee'])if(bones[s+n])legs.push({b:bones[s+n],rest:bones[s+n].quaternion.clone(),s:s=='Left'?1:-1,knee:n=='knee'})}}
+function walk(on){const axis=V(1,0,0).applyQuaternion(chizuru.quaternion);chizuru.updateMatrixWorld(true);
+ for(const l of legs){const w=on?Math.sin(clock*12)*l.s:0;turn(l.b,new THREE.Quaternion().setFromAxisAngle(axis,l.knee?Math.max(0,w)*.9:w*.6),l.rest);l.b.updateMatrixWorld(true)}}
 const chizuru=new THREE.Group(),world=new THREE.Group();scene.add(chizuru,world);
 new THREE.GLTFLoader().load('mizuhara_chizuru.glb',g=>{
  const m=g.scene,box=new THREE.Box3(),v=V(0,0,0);m.updateMatrixWorld(true);
  m.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const p=o.geometry.attributes.position;if(o.isSkinnedMesh)o.skeleton.update();
   for(let i=0;i<p.count;i+=7){v.fromBufferAttribute(p,i);if(o.isSkinnedMesh)o.boneTransform(i,v);box.expandByPoint(v.applyMatrix4(o.matrixWorld))}});
  const k=2/(box.max.y-box.min.y),c=box.getCenter(V(0,0,0)),w=new THREE.Group();
- m.position.set(-c.x,-box.min.y,-c.z);w.add(m);w.scale.setScalar(k);chizuru.add(w);$('line').textContent='Did you make a reservation for us? Pick a game!';
+ m.position.set(-c.x,-box.min.y,-c.z);w.add(m);w.scale.setScalar(k);chizuru.add(w);pose(m);$('line').textContent='Did you make a reservation for us? Pick a game!';
 },undefined,()=>$('line').textContent='I could not load the 3D model.');
 
 let mode='menu',t=0,me,bots,bars,holder,cool,jx=0,jz=0;
@@ -71,6 +90,9 @@ function play3d(m){show('hud');mode=m;t=0;cool=1;bars=[];
  for(const s of[-1,1])add(new THREE.BoxGeometry(1,1.4,len),0xffc93d,s*(w/2+.5),.5,race?-44:0);
  if(race){for(let z=-15;z>-80;z-=13){const b=add(new THREE.BoxGeometry(8,.6,.6),0xee3d85,0,.5,z);b.speed=(bars.length%2?-1:1)*1.6;bars.push(b)}add(new THREE.BoxGeometry(12,.1,2),0xffd83d,0,.05,-90)}
  const mk=(o,x,z,sp)=>({o,x,y:0,z,vy:0,sp,sx:x,sz:z});
+ for(let z=6;z>(race?-96:-14);z-=5)for(const x of[-1,1]){const X=x*(w/2+3);add(new THREE.CylinderGeometry(.25,.35,1.6,8),0x8a5a3c,X,.8,z);add(new THREE.SphereGeometry(1.3,10,8),z%2?0x48ab78:0x6fd39a,X,2.4,z)
+  for(let i=0;i<w/4;i++)add(new THREE.BoxGeometry(2,.02,2.5),(i%2)?0xf59ac0:0xffe08a,x*(i*2+1),.02,Math.max(z,race?-92:-10))}
+ for(let i=0;i<14;i++){const c=add(new THREE.SphereGeometry(2,8,6),0xffffff,(i%2?1:-1)*(14+i%5*4),8+i%3*2,-i*9);c.scale.y=.5}
  me=mk(null,0,3,7);bots=[0xff7a45,0x8a5cf6,0x3ecf6e,0xff5c8a,0x3d8bff].map((c,i)=>mk(bean(c),i*2-4,race?1:-6,race?4.6+Math.random()*1.6:5.5));
  holder=bots[0];$('goal').textContent=race?'Reach the finish first!':'Steal and keep the tail!';
  me.tail=add(new THREE.SphereGeometry(.28,12,8),0xff2080,0,0,0)}
@@ -84,7 +106,7 @@ joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);move(e)};joy.onpointerm
 
 let last=performance.now(),clock=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
- chizuru.visible=true;
+ const flat=mode=='menu'||mode=='m3';$('bg').style.display=flat?'block':'none';chizuru.scale.setScalar(flat?1:1.35);walk(!flat&&mode!='end'&&(jx||jz));
  if(mode=='menu'||mode=='m3'){cam.position.set(0,1.4,3.6);cam.lookAt(0,1.2,0);const side=mode=='menu'?-1.2:-1.5;chizuru.position.set(side,Math.sin(clock*2)*.015,0);chizuru.rotation.set(0,FACE+Math.sin(clock*.8)*.12,0)}
  else if(mode=='race'||mode=='tail'){t+=dt;cool-=dt;bars.forEach(b=>b.rotation.y+=b.speed*dt);
   step(me,jx,jz,dt);
